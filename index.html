@@ -18,19 +18,18 @@
     .lock-form button{background:#00ff88;color:#000;border:none;padding:14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;}
     .error{color:#ff4444;font-size:12px;text-align:center;display:none;}
     #status-bar{background:#111;color:#00ff88;font-size:11px;padding:6px 12px;text-align:center;border-bottom:0.5px solid #222;flex-shrink:0;}
-    #screen-wrap{flex:1;position:relative;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center;}
-    #screen{max-width:100%;max-height:100%;object-fit:contain;display:block;touch-action:none;}
-    #no-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
-    #no-screen p{color:#444;font-size:13px;}
-    #no-screen .dot{width:8px;height:8px;border-radius:50%;background:#00ff88;animation:pulse 1.5s infinite;}
+    #screen-wrap{flex:1;position:relative;overflow:hidden;background:#111;}
+    #screen-canvas{width:100%;height:100%;object-fit:contain;display:block;}
+    #waiting{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+    #waiting p{color:#444;font-size:13px;}
+    .dot{width:8px;height:8px;border-radius:50%;background:#00ff88;animation:pulse 1.5s infinite;}
     @keyframes pulse{0%,100%{opacity:0.3;}50%{opacity:1;}}
     #toolbar{background:#111;border-top:0.5px solid #222;padding:8px;flex-shrink:0;}
     .toolbar-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:4px;}
     .toolbar-row:last-child{margin-bottom:0;}
-    .btn{background:#1e1e1e;color:#ccc;border:0.5px solid #2a2a2a;border-radius:8px;padding:7px 11px;font-size:11px;cursor:pointer;white-space:nowrap;}
+    .btn{background:#1e1e1e;color:#ccc;border:0.5px solid #2a2a2a;border-radius:8px;padding:7px 11px;font-size:11px;cursor:pointer;}
     .btn.active{background:#00ff88;color:#000;border-color:#00ff88;}
-    .btn.red{background:#1e1e1e;color:#ff6b6b;border-color:#2a2a2a;}
-    #keyboard-input{position:fixed;bottom:-200px;left:0;opacity:0;width:1px;height:1px;}
+    .btn.red{color:#ff6b6b;}
     #type-overlay{display:none;position:fixed;bottom:0;left:0;right:0;background:#1a1a1a;border-top:0.5px solid #333;padding:10px;gap:8px;z-index:100;flex-direction:row;align-items:center;}
     #type-overlay.show{display:flex;}
     #type-box{flex:1;background:#0a0a0a;border:0.5px solid #444;color:#fff;padding:10px 12px;border-radius:8px;font-size:14px;outline:none;}
@@ -55,13 +54,9 @@
 </div>
 
 <div id="status-bar">Connecting to Mac...</div>
-
 <div id="screen-wrap">
-  <div id="no-screen">
-    <div class="dot"></div>
-    <p>Waiting for screen...</p>
-  </div>
-  <img id="screen" src="" alt="" style="display:none;"/>
+  <canvas id="screen-canvas"></canvas>
+  <div id="waiting"><div class="dot"></div><p>Waiting for screen...</p></div>
 </div>
 
 <div id="toolbar">
@@ -75,7 +70,7 @@
     <button class="btn" id="btn-scroll-up">⬆️ Scroll Up</button>
     <button class="btn" id="btn-scroll-down">⬇️ Scroll Down</button>
     <button class="btn" id="btn-spotlight">🔍 Spotlight</button>
-    <button class="btn" id="btn-escape">✖️ Esc</button>
+    <button class="btn" id="btn-escape">Esc</button>
     <button class="btn" id="btn-tab">Tab</button>
     <button class="btn" id="btn-enter">Enter</button>
     <button class="btn red" id="btn-cmd-q">Quit App</button>
@@ -87,19 +82,26 @@
   <button id="type-send">Send</button>
 </div>
 
-<input id="keyboard-input" type="text"/>
-
 <script>
 const RELAY = "wss://mac-remote-relay-production.up.railway.app/ws?type=phone";
 const PASS = "MacRemote2026!";
 const statusBar = document.getElementById("status-bar");
-const screenImg = document.getElementById("screen");
-const noScreen = document.getElementById("no-screen");
+const canvas = document.getElementById("screen-canvas");
+const ctx = canvas.getContext("2d");
+const waiting = document.getElementById("waiting");
 const lockScreen = document.getElementById("lock-screen");
 const typeOverlay = document.getElementById("type-overlay");
 const typeBox = document.getElementById("type-box");
-let ws, mode = "click";
+const wrap = document.getElementById("screen-wrap");
+let ws, mode = "click", frameCount = 0;
 const MAC_W = 960, MAC_H = 540;
+
+function resizeCanvas(){
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
 
 document.getElementById("unlock-btn").onclick = () => {
   if(document.getElementById("pass-input").value === PASS){
@@ -126,21 +128,26 @@ function connect(){
     try {
       const data = JSON.parse(event.data);
       if(data.type === "frame"){
-        const src = "data:image/jpeg;base64," + data.data;
-        screenImg.src = src;
-        screenImg.style.display = "block";
-        noScreen.style.display = "none";
+        frameCount++;
+        statusBar.textContent = "Live — frame " + frameCount;
+        const img = new Image();
+        img.onload = () => {
+          const cw = canvas.width, ch = canvas.height;
+          const scale = Math.min(cw/MAC_W, ch/MAC_H);
+          const dw = MAC_W * scale, dh = MAC_H * scale;
+          const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+          ctx.clearRect(0, 0, cw, ch);
+          ctx.drawImage(img, dx, dy, dw, dh);
+          waiting.style.display = "none";
+        };
+        img.src = "data:image/jpeg;base64," + data.data;
       }
-    } catch(e){}
+    } catch(e){ console.error(e); }
   };
   ws.onclose = () => {
     statusBar.textContent = "Disconnected — reconnecting...";
     statusBar.style.color = "#ff4444";
     setTimeout(connect, 3000);
-  };
-  ws.onerror = () => {
-    statusBar.textContent = "Connection error";
-    statusBar.style.color = "#ff4444";
   };
 }
 
@@ -149,26 +156,32 @@ function send(cmd){
 }
 
 function coords(e){
-  const rect = screenImg.getBoundingClientRect();
+  const rect = canvas.getBoundingClientRect();
   const touch = e.touches ? e.touches[0] : e;
+  const scale = Math.min(canvas.width/MAC_W, canvas.height/MAC_H);
+  const dw = MAC_W * scale, dh = MAC_H * scale;
+  const dx = (canvas.width - dw) / 2, dy = (canvas.height - dh) / 2;
+  const cx = (touch.clientX - rect.left) * (canvas.width / rect.width);
+  const cy = (touch.clientY - rect.top) * (canvas.height / rect.height);
   return {
-    x: Math.round(((touch.clientX - rect.left) / rect.width) * MAC_W),
-    y: Math.round(((touch.clientY - rect.top) / rect.height) * MAC_H)
+    x: Math.round((cx - dx) / scale),
+    y: Math.round((cy - dy) / scale)
   };
 }
 
-screenImg.addEventListener("click", e => {
+canvas.addEventListener("click", e => {
   const {x,y} = coords(e);
-  if(mode === "click") send({type:"mouse_click",x,y});
-  else if(mode === "right") send({type:"right_click",x,y});
-  else if(mode === "double") send({type:"double_click",x,y});
+  if(x<0||y<0||x>MAC_W||y>MAC_H) return;
+  if(mode==="click") send({type:"mouse_click",x,y});
+  else if(mode==="right") send({type:"right_click",x,y});
+  else if(mode==="double") send({type:"double_click",x,y});
   setMode("click");
 });
 
 function setMode(m){
   mode = m;
-  document.querySelectorAll(".btn").forEach(b => b.classList.remove("active"));
-  const map = {click:"btn-click",right:"btn-right",double:"btn-double"};
+  document.querySelectorAll(".btn").forEach(b=>b.classList.remove("active"));
+  const map={click:"btn-click",right:"btn-right",double:"btn-double"};
   if(map[m]) document.getElementById(map[m]).classList.add("active");
 }
 
@@ -188,12 +201,10 @@ document.getElementById("btn-cmd-q").onclick = () => {
   send({type:"key_press",key:"command"});
   setTimeout(()=>send({type:"key_press",key:"q"}),100);
 };
-
 document.getElementById("btn-type").onclick = () => {
   typeOverlay.classList.toggle("show");
   if(typeOverlay.classList.contains("show")) typeBox.focus();
 };
-
 document.getElementById("type-send").onclick = () => {
   const text = typeBox.value;
   if(text.length > 0){
@@ -202,13 +213,9 @@ document.getElementById("type-send").onclick = () => {
     typeOverlay.classList.remove("show");
   }
 };
-
 typeBox.addEventListener("keydown", e => {
-  if(e.key === "Enter"){
-    document.getElementById("type-send").click();
-  }
+  if(e.key==="Enter") document.getElementById("type-send").click();
 });
-
 setMode("click");
 </script>
 </body>

@@ -23,14 +23,12 @@
   </style>
 </head>
 <body>
-
 <div id="lock-screen">
-  <h2>🔒 Mac Remote</h2>
+  <h2>Mac Remote</h2>
   <input type="password" id="password-input" placeholder="Enter password" />
   <p class="error" id="error-msg">Wrong password. Try again.</p>
   <button id="unlock-btn">Unlock</button>
 </div>
-
 <div id="status">Connecting to Mac...</div>
 <div id="screen-container">
   <img id="screen" src="" alt="Mac Screen" />
@@ -46,23 +44,17 @@
   <button class="btn" id="btn-escape">Esc</button>
 </div>
 <input id="keyboard-input" type="text" />
-
 <script>
   const RELAY = "wss://mac-remote-relay-production.up.railway.app/ws?type=phone";
   const CORRECT_PASSWORD = "MacRemote2026!";
-
   const status = document.getElementById("status");
   const screen = document.getElementById("screen");
   const keyInput = document.getElementById("keyboard-input");
   const lockScreen = document.getElementById("lock-screen");
   const errorMsg = document.getElementById("error-msg");
+  let ws, currentMode = "click";
+  const screenWidth = 1280, screenHeight = 720;
 
-  let ws;
-  let currentMode = "click";
-  let screenWidth = 1280;
-  let screenHeight = 720;
-
-  // Password check
   document.getElementById("unlock-btn").addEventListener("click", () => {
     const entered = document.getElementById("password-input").value;
     if (entered === CORRECT_PASSWORD) {
@@ -84,27 +76,21 @@
     ws.onopen = () => { status.textContent = "Connected to Mac!"; };
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
-      if (data.type === "frame") {
-        screen.src = "data:image/jpeg;base64," + data.data;
-      }
+      if (data.type === "frame") screen.src = "data:image/jpeg;base64," + data.data;
     };
-    ws.onclose = () => {
-      status.textContent = "Disconnected. Reconnecting...";
-      setTimeout(connect, 3000);
-    };
+    ws.onclose = () => { status.textContent = "Disconnected. Reconnecting..."; setTimeout(connect, 3000); };
     ws.onerror = () => { status.textContent = "Error. Retrying..."; };
   }
 
-  function sendCommand(cmd) {
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(cmd));
-  }
+  function sendCommand(cmd) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(cmd)); }
 
   function getCoords(e) {
     const rect = screen.getBoundingClientRect();
     const touch = e.touches ? e.touches[0] : e;
-    const relX = (touch.clientX - rect.left) / rect.width;
-    const relY = (touch.clientY - rect.top) / rect.height;
-    return { x: Math.round(relX * screenWidth), y: Math.round(relY * screenHeight) };
+    return {
+      x: Math.round(((touch.clientX - rect.left) / rect.width) * screenWidth),
+      y: Math.round(((touch.clientY - rect.top) / rect.height) * screenHeight)
+    };
   }
 
   screen.addEventListener("click", (e) => {
@@ -126,25 +112,17 @@
   document.getElementById("btn-click").addEventListener("click", () => setMode("click"));
   document.getElementById("btn-right").addEventListener("click", () => setMode("right"));
   document.getElementById("btn-double").addEventListener("click", () => setMode("double"));
-  document.getElementById("btn-scroll-up").addEventListener("click", () => {
-    sendCommand({ type: "scroll", amount: 3, x: 640, y: 360 });
-  });
-  document.getElementById("btn-scroll-down").addEventListener("click", () => {
-    sendCommand({ type: "scroll", amount: -3, x: 640, y: 360 });
-  });
-  document.getElementById("btn-keyboard").addEventListener("click", () => { keyInput.focus(); });
+  document.getElementById("btn-scroll-up").addEventListener("click", () => sendCommand({ type: "scroll", amount: 3, x: 640, y: 360 }));
+  document.getElementById("btn-scroll-down").addEventListener("click", () => sendCommand({ type: "scroll", amount: -3, x: 640, y: 360 }));
+  document.getElementById("btn-keyboard").addEventListener("click", () => keyInput.focus());
   document.getElementById("btn-cmd-space").addEventListener("click", () => {
     sendCommand({ type: "key_press", key: "command" });
     setTimeout(() => sendCommand({ type: "key_press", key: "space" }), 100);
   });
-  document.getElementById("btn-escape").addEventListener("click", () => {
-    sendCommand({ type: "key_press", key: "escape" });
-  });
+  document.getElementById("btn-escape").addEventListener("click", () => sendCommand({ type: "key_press", key: "escape" }));
   keyInput.addEventListener("input", (e) => {
-    const text = e.target.value;
-    if (text.length > 0) { sendCommand({ type: "type_text", text }); keyInput.value = ""; }
+    if (e.target.value.length > 0) { sendCommand({ type: "type_text", text: e.target.value }); keyInput.value = ""; }
   });
-
   setMode("click");
 </script>
 </body>

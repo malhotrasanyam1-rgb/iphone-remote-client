@@ -1,146 +1,215 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
   <title>Mac Remote</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background: #0a0a0a; display: flex; flex-direction: column; height: 100vh; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-    #lock-screen { position: fixed; inset: 0; background: #0a0a0a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; z-index: 100; padding: 2rem; }
-    .lock-icon { width: 64px; height: 64px; border-radius: 16px; background: #1a1a1a; border: 0.5px solid #333; display: flex; align-items: center; justify-content: center; }
-    .lock-icon svg { width: 32px; height: 32px; stroke: #00ff88; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-    .lock-title { text-align: center; }
-    .lock-title h1 { color: #fff; font-size: 22px; font-weight: 500; margin-bottom: 6px; }
-    .lock-title p { color: #666; font-size: 13px; }
-    .lock-form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
-    .lock-form input { width: 100%; background: #1a1a1a; border: 0.5px solid #333; color: #fff; padding: 14px 16px; border-radius: 10px; font-size: 15px; outline: none; }
-    .lock-form input:focus { border-color: #00ff88; }
-    .lock-form button { width: 100%; background: #00ff88; color: #000; border: none; padding: 14px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
-    .lock-form button:active { opacity: 0.85; }
-    .error { color: #ff4444; font-size: 13px; text-align: center; display: none; }
-    .lock-footer { color: #444; font-size: 12px; }
-    #status { background: #111; color: #00ff88; font-size: 12px; padding: 8px 12px; text-align: center; border-bottom: 0.5px solid #222; }
-    #screen-container { flex: 1; overflow: hidden; background: #000; }
-    #screen { width: 100%; height: 100%; object-fit: contain; display: block; }
-    #toolbar { background: #111; display: flex; gap: 6px; padding: 8px 10px; justify-content: center; flex-wrap: wrap; border-top: 0.5px solid #222; }
-    .btn { background: #1e1e1e; color: #ccc; border: 0.5px solid #333; border-radius: 8px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
-    .btn:active { background: #2a2a2a; }
-    .btn.active { background: #00ff88; color: #000; border-color: #00ff88; }
-    #keyboard-input { position: fixed; bottom: -100px; left: 0; opacity: 0; }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:#000;font-family:-apple-system,BlinkMacSystemFont,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+    #lock-screen{position:fixed;inset:0;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:200;padding:2rem;}
+    .lock-icon{width:64px;height:64px;border-radius:16px;background:#1a1a1a;border:0.5px solid #333;display:flex;align-items:center;justify-content:center;}
+    .lock-icon svg{width:32px;height:32px;stroke:#00ff88;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+    .lock-title h1{color:#fff;font-size:22px;font-weight:500;text-align:center;margin-bottom:6px;}
+    .lock-title p{color:#666;font-size:13px;text-align:center;}
+    .lock-form{width:100%;max-width:300px;display:flex;flex-direction:column;gap:10px;}
+    .lock-form input{background:#1a1a1a;border:0.5px solid #333;color:#fff;padding:14px 16px;border-radius:10px;font-size:15px;outline:none;width:100%;}
+    .lock-form input:focus{border-color:#00ff88;}
+    .lock-form button{background:#00ff88;color:#000;border:none;padding:14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;}
+    .error{color:#ff4444;font-size:12px;text-align:center;display:none;}
+    #status-bar{background:#111;color:#00ff88;font-size:11px;padding:6px 12px;text-align:center;border-bottom:0.5px solid #222;flex-shrink:0;}
+    #screen-wrap{flex:1;position:relative;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center;}
+    #screen{max-width:100%;max-height:100%;object-fit:contain;display:block;touch-action:none;}
+    #no-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+    #no-screen p{color:#444;font-size:13px;}
+    #no-screen .dot{width:8px;height:8px;border-radius:50%;background:#00ff88;animation:pulse 1.5s infinite;}
+    @keyframes pulse{0%,100%{opacity:0.3;}50%{opacity:1;}}
+    #toolbar{background:#111;border-top:0.5px solid #222;padding:8px;flex-shrink:0;}
+    .toolbar-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:4px;}
+    .toolbar-row:last-child{margin-bottom:0;}
+    .btn{background:#1e1e1e;color:#ccc;border:0.5px solid #2a2a2a;border-radius:8px;padding:7px 11px;font-size:11px;cursor:pointer;white-space:nowrap;}
+    .btn.active{background:#00ff88;color:#000;border-color:#00ff88;}
+    .btn.red{background:#1e1e1e;color:#ff6b6b;border-color:#2a2a2a;}
+    #keyboard-input{position:fixed;bottom:-200px;left:0;opacity:0;width:1px;height:1px;}
+    #type-overlay{display:none;position:fixed;bottom:0;left:0;right:0;background:#1a1a1a;border-top:0.5px solid #333;padding:10px;gap:8px;z-index:100;flex-direction:row;align-items:center;}
+    #type-overlay.show{display:flex;}
+    #type-box{flex:1;background:#0a0a0a;border:0.5px solid #444;color:#fff;padding:10px 12px;border-radius:8px;font-size:14px;outline:none;}
+    #type-send{background:#00ff88;color:#000;border:none;padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;}
   </style>
 </head>
 <body>
+
 <div id="lock-screen">
   <div class="lock-icon">
     <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
   </div>
   <div class="lock-title">
     <h1>Mac Remote</h1>
-    <p>Enter your password to connect</p>
+    <p>Enter password to connect</p>
   </div>
   <div class="lock-form">
-    <input type="password" id="password-input" placeholder="Password" />
-    <p class="error" id="error-msg">Wrong password. Try again.</p>
+    <input type="password" id="pass-input" placeholder="Password"/>
+    <p class="error" id="error-msg">Wrong password.</p>
     <button id="unlock-btn">Connect to Mac</button>
   </div>
-  <p class="lock-footer">Your connection is end-to-end encrypted</p>
 </div>
-<div id="status">Connecting to Mac...</div>
-<div id="screen-container">
-  <img id="screen" src="" alt="Mac Screen" />
+
+<div id="status-bar">Connecting to Mac...</div>
+
+<div id="screen-wrap">
+  <div id="no-screen">
+    <div class="dot"></div>
+    <p>Waiting for screen...</p>
+  </div>
+  <img id="screen" src="" alt="" style="display:none;"/>
 </div>
+
 <div id="toolbar">
-  <button class="btn" id="btn-click">Click</button>
-  <button class="btn" id="btn-right">Right Click</button>
-  <button class="btn" id="btn-double">Double Click</button>
-  <button class="btn" id="btn-scroll-up">Scroll Up</button>
-  <button class="btn" id="btn-scroll-down">Scroll Down</button>
-  <button class="btn" id="btn-keyboard">Keyboard</button>
-  <button class="btn" id="btn-cmd-space">Spotlight</button>
-  <button class="btn" id="btn-escape">Esc</button>
+  <div class="toolbar-row">
+    <button class="btn active" id="btn-click">👆 Click</button>
+    <button class="btn" id="btn-right">🖱 Right Click</button>
+    <button class="btn" id="btn-double">✌️ Double Click</button>
+    <button class="btn" id="btn-type">⌨️ Type</button>
+  </div>
+  <div class="toolbar-row">
+    <button class="btn" id="btn-scroll-up">⬆️ Scroll Up</button>
+    <button class="btn" id="btn-scroll-down">⬇️ Scroll Down</button>
+    <button class="btn" id="btn-spotlight">🔍 Spotlight</button>
+    <button class="btn" id="btn-escape">✖️ Esc</button>
+    <button class="btn" id="btn-tab">Tab</button>
+    <button class="btn" id="btn-enter">Enter</button>
+    <button class="btn red" id="btn-cmd-q">Quit App</button>
+  </div>
 </div>
-<input id="keyboard-input" type="text" />
+
+<div id="type-overlay">
+  <input type="text" id="type-box" placeholder="Type here — sends to Mac"/>
+  <button id="type-send">Send</button>
+</div>
+
+<input id="keyboard-input" type="text"/>
+
 <script>
-  const RELAY = "wss://mac-remote-relay-production.up.railway.app/ws?type=phone";
-  const CORRECT_PASSWORD = "MacRemote2026!";
-  const status = document.getElementById("status");
-  const screen = document.getElementById("screen");
-  const keyInput = document.getElementById("keyboard-input");
-  const lockScreen = document.getElementById("lock-screen");
-  const errorMsg = document.getElementById("error-msg");
-  let ws, currentMode = "click";
-  const screenWidth = 1280, screenHeight = 720;
+const RELAY = "wss://mac-remote-relay-production.up.railway.app/ws?type=phone";
+const PASS = "MacRemote2026!";
+const statusBar = document.getElementById("status-bar");
+const screenImg = document.getElementById("screen");
+const noScreen = document.getElementById("no-screen");
+const lockScreen = document.getElementById("lock-screen");
+const typeOverlay = document.getElementById("type-overlay");
+const typeBox = document.getElementById("type-box");
+let ws, mode = "click";
+const MAC_W = 960, MAC_H = 540;
 
-  document.getElementById("unlock-btn").addEventListener("click", () => {
-    const entered = document.getElementById("password-input").value;
-    if (entered === CORRECT_PASSWORD) {
-      lockScreen.style.display = "none";
-      connect();
-    } else {
-      errorMsg.style.display = "block";
-      document.getElementById("password-input").value = "";
-    }
-  });
+document.getElementById("unlock-btn").onclick = () => {
+  if(document.getElementById("pass-input").value === PASS){
+    lockScreen.style.display = "none";
+    connect();
+  } else {
+    document.getElementById("error-msg").style.display = "block";
+    document.getElementById("pass-input").value = "";
+  }
+};
+document.getElementById("pass-input").addEventListener("keydown", e => {
+  if(e.key === "Enter") document.getElementById("unlock-btn").click();
+});
 
-  document.getElementById("password-input").addEventListener("keydown", (e) => {
-    if (e.key === "Enter") document.getElementById("unlock-btn").click();
-  });
-
-  function connect() {
-    status.textContent = "Connecting to Mac...";
-    ws = new WebSocket(RELAY);
-    ws.onopen = () => { status.textContent = "Connected to Mac!"; };
-    ws.onmessage = (event) => {
+function connect(){
+  statusBar.textContent = "Connecting...";
+  statusBar.style.color = "#888";
+  ws = new WebSocket(RELAY);
+  ws.onopen = () => {
+    statusBar.textContent = "Connected to Mac";
+    statusBar.style.color = "#00ff88";
+  };
+  ws.onmessage = (event) => {
+    try {
       const data = JSON.parse(event.data);
-      if (data.type === "frame") screen.src = "data:image/jpeg;base64," + data.data;
-    };
-    ws.onclose = () => { status.textContent = "Disconnected. Reconnecting..."; setTimeout(connect, 3000); };
-    ws.onerror = () => { status.textContent = "Error. Retrying..."; };
-  }
+      if(data.type === "frame"){
+        const src = "data:image/jpeg;base64," + data.data;
+        screenImg.src = src;
+        screenImg.style.display = "block";
+        noScreen.style.display = "none";
+      }
+    } catch(e){}
+  };
+  ws.onclose = () => {
+    statusBar.textContent = "Disconnected — reconnecting...";
+    statusBar.style.color = "#ff4444";
+    setTimeout(connect, 3000);
+  };
+  ws.onerror = () => {
+    statusBar.textContent = "Connection error";
+    statusBar.style.color = "#ff4444";
+  };
+}
 
-  function sendCommand(cmd) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(cmd)); }
+function send(cmd){
+  if(ws && ws.readyState === 1) ws.send(JSON.stringify(cmd));
+}
 
-  function getCoords(e) {
-    const rect = screen.getBoundingClientRect();
-    const touch = e.touches ? e.touches[0] : e;
-    return {
-      x: Math.round(((touch.clientX - rect.left) / rect.width) * screenWidth),
-      y: Math.round(((touch.clientY - rect.top) / rect.height) * screenHeight)
-    };
-  }
+function coords(e){
+  const rect = screenImg.getBoundingClientRect();
+  const touch = e.touches ? e.touches[0] : e;
+  return {
+    x: Math.round(((touch.clientX - rect.left) / rect.width) * MAC_W),
+    y: Math.round(((touch.clientY - rect.top) / rect.height) * MAC_H)
+  };
+}
 
-  screen.addEventListener("click", (e) => {
-    const { x, y } = getCoords(e);
-    if (currentMode === "click") sendCommand({ type: "mouse_click", x, y });
-    else if (currentMode === "right") sendCommand({ type: "right_click", x, y });
-    else if (currentMode === "double") sendCommand({ type: "double_click", x, y });
-    setMode("click");
-  });
-
-  function setMode(mode) {
-    currentMode = mode;
-    document.querySelectorAll(".btn").forEach(b => b.classList.remove("active"));
-    if (mode === "right") document.getElementById("btn-right").classList.add("active");
-    else if (mode === "double") document.getElementById("btn-double").classList.add("active");
-    else document.getElementById("btn-click").classList.add("active");
-  }
-
-  document.getElementById("btn-click").addEventListener("click", () => setMode("click"));
-  document.getElementById("btn-right").addEventListener("click", () => setMode("right"));
-  document.getElementById("btn-double").addEventListener("click", () => setMode("double"));
-  document.getElementById("btn-scroll-up").addEventListener("click", () => sendCommand({ type: "scroll", amount: 3, x: 640, y: 360 }));
-  document.getElementById("btn-scroll-down").addEventListener("click", () => sendCommand({ type: "scroll", amount: -3, x: 640, y: 360 }));
-  document.getElementById("btn-keyboard").addEventListener("click", () => keyInput.focus());
-  document.getElementById("btn-cmd-space").addEventListener("click", () => {
-    sendCommand({ type: "key_press", key: "command" });
-    setTimeout(() => sendCommand({ type: "key_press", key: "space" }), 100);
-  });
-  document.getElementById("btn-escape").addEventListener("click", () => sendCommand({ type: "key_press", key: "escape" }));
-  keyInput.addEventListener("input", (e) => {
-    if (e.target.value.length > 0) { sendCommand({ type: "type_text", text: e.target.value }); keyInput.value = ""; }
-  });
+screenImg.addEventListener("click", e => {
+  const {x,y} = coords(e);
+  if(mode === "click") send({type:"mouse_click",x,y});
+  else if(mode === "right") send({type:"right_click",x,y});
+  else if(mode === "double") send({type:"double_click",x,y});
   setMode("click");
+});
+
+function setMode(m){
+  mode = m;
+  document.querySelectorAll(".btn").forEach(b => b.classList.remove("active"));
+  const map = {click:"btn-click",right:"btn-right",double:"btn-double"};
+  if(map[m]) document.getElementById(map[m]).classList.add("active");
+}
+
+document.getElementById("btn-click").onclick = () => setMode("click");
+document.getElementById("btn-right").onclick = () => setMode("right");
+document.getElementById("btn-double").onclick = () => setMode("double");
+document.getElementById("btn-scroll-up").onclick = () => send({type:"scroll",amount:3,x:480,y:270});
+document.getElementById("btn-scroll-down").onclick = () => send({type:"scroll",amount:-3,x:480,y:270});
+document.getElementById("btn-spotlight").onclick = () => {
+  send({type:"key_press",key:"command"});
+  setTimeout(()=>send({type:"key_press",key:"space"}),100);
+};
+document.getElementById("btn-escape").onclick = () => send({type:"key_press",key:"escape"});
+document.getElementById("btn-tab").onclick = () => send({type:"key_press",key:"tab"});
+document.getElementById("btn-enter").onclick = () => send({type:"key_press",key:"enter"});
+document.getElementById("btn-cmd-q").onclick = () => {
+  send({type:"key_press",key:"command"});
+  setTimeout(()=>send({type:"key_press",key:"q"}),100);
+};
+
+document.getElementById("btn-type").onclick = () => {
+  typeOverlay.classList.toggle("show");
+  if(typeOverlay.classList.contains("show")) typeBox.focus();
+};
+
+document.getElementById("type-send").onclick = () => {
+  const text = typeBox.value;
+  if(text.length > 0){
+    send({type:"type_text",text});
+    typeBox.value = "";
+    typeOverlay.classList.remove("show");
+  }
+};
+
+typeBox.addEventListener("keydown", e => {
+  if(e.key === "Enter"){
+    document.getElementById("type-send").click();
+  }
+});
+
+setMode("click");
 </script>
 </body>
 </html>

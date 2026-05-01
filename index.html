@@ -18,9 +18,9 @@
     .lock-form button{background:#00ff88;color:#000;border:none;padding:14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;}
     .error{color:#ff4444;font-size:12px;text-align:center;display:none;}
     #status-bar{background:#111;color:#00ff88;font-size:11px;padding:6px 12px;text-align:center;border-bottom:0.5px solid #222;flex-shrink:0;}
-    #screen-wrap{flex:1;position:relative;overflow:hidden;background:#111;}
-    #screen-canvas{width:100%;height:100%;object-fit:contain;display:block;}
-    #waiting{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
+    #screen-wrap{flex:1;position:relative;overflow:hidden;background:#111;display:flex;align-items:center;justify-content:center;}
+    #screen{max-width:100%;max-height:100%;object-fit:contain;display:none;}
+    #waiting{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;}
     #waiting p{color:#444;font-size:13px;}
     .dot{width:8px;height:8px;border-radius:50%;background:#00ff88;animation:pulse 1.5s infinite;}
     @keyframes pulse{0%,100%{opacity:0.3;}50%{opacity:1;}}
@@ -53,10 +53,10 @@
   </div>
 </div>
 
-<div id="status-bar">Connecting to Mac...</div>
+<div id="status-bar">Enter password to start</div>
 <div id="screen-wrap">
-  <canvas id="screen-canvas"></canvas>
   <div id="waiting"><div class="dot"></div><p>Waiting for screen...</p></div>
+  <img id="screen" alt="Mac Screen"/>
 </div>
 
 <div id="toolbar">
@@ -86,27 +86,22 @@
 const RELAY = "wss://mac-remote-relay-production.up.railway.app/ws?type=phone";
 const PASS = "MacRemote2026!";
 const statusBar = document.getElementById("status-bar");
-const canvas = document.getElementById("screen-canvas");
-const ctx = canvas.getContext("2d");
+const screenImg = document.getElementById("screen");
 const waiting = document.getElementById("waiting");
 const lockScreen = document.getElementById("lock-screen");
 const typeOverlay = document.getElementById("type-overlay");
 const typeBox = document.getElementById("type-box");
-const wrap = document.getElementById("screen-wrap");
 let ws, mode = "click", frameCount = 0;
-const MAC_W = 960, MAC_H = 540;
+const MAC_W = 640, MAC_H = 360;
 
-function resizeCanvas(){
-  canvas.width = wrap.clientWidth;
-  canvas.height = wrap.clientHeight;
-}
-resizeCanvas();
-window.addEventListener("resize", resizeCanvas);
+// Screen is served from same host
+const FRAME_URL = window.location.origin + "/frame";
 
 document.getElementById("unlock-btn").onclick = () => {
   if(document.getElementById("pass-input").value === PASS){
     lockScreen.style.display = "none";
-    connect();
+    startPolling();
+    connectRelay();
   } else {
     document.getElementById("error-msg").style.display = "block";
     document.getElementById("pass-input").value = "";
@@ -116,39 +111,34 @@ document.getElementById("pass-input").addEventListener("keydown", e => {
   if(e.key === "Enter") document.getElementById("unlock-btn").click();
 });
 
-function connect(){
-  statusBar.textContent = "Connecting...";
-  statusBar.style.color = "#888";
-  ws = new WebSocket(RELAY);
-  ws.onopen = () => {
-    statusBar.textContent = "Connected to Mac";
-    statusBar.style.color = "#00ff88";
+function startPolling(){
+  statusBar.textContent = "Loading screen...";
+  pollFrame();
+}
+
+function pollFrame(){
+  const url = FRAME_URL + "?t=" + Date.now();
+  const img = new Image();
+  img.onload = () => {
+    screenImg.src = img.src;
+    screenImg.style.display = "block";
+    waiting.style.display = "none";
+    frameCount++;
+    statusBar.textContent = "Live — frame " + frameCount;
+    setTimeout(pollFrame, 500);
   };
-  ws.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data);
-      if(data.type === "frame"){
-        frameCount++;
-        statusBar.textContent = "Live — frame " + frameCount;
-        const img = new Image();
-        img.onload = () => {
-          const cw = canvas.width, ch = canvas.height;
-          const scale = Math.min(cw/MAC_W, ch/MAC_H);
-          const dw = MAC_W * scale, dh = MAC_H * scale;
-          const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
-          ctx.clearRect(0, 0, cw, ch);
-          ctx.drawImage(img, dx, dy, dw, dh);
-          waiting.style.display = "none";
-        };
-        img.src = "data:image/jpeg;base64," + data.data;
-      }
-    } catch(e){ console.error(e); }
-  };
-  ws.onclose = () => {
-    statusBar.textContent = "Disconnected — reconnecting...";
+  img.onerror = () => {
+    statusBar.textContent = "Cannot reach Mac";
     statusBar.style.color = "#ff4444";
-    setTimeout(connect, 3000);
+    setTimeout(pollFrame, 2000);
   };
+  img.src = url;
+}
+
+function connectRelay(){
+  ws = new WebSocket(RELAY);
+  ws.onopen = () => console.log("Relay connected");
+  ws.onclose = () => setTimeout(connectRelay, 3000);
 }
 
 function send(cmd){
@@ -156,22 +146,16 @@ function send(cmd){
 }
 
 function coords(e){
-  const rect = canvas.getBoundingClientRect();
+  const rect = screenImg.getBoundingClientRect();
   const touch = e.touches ? e.touches[0] : e;
-  const scale = Math.min(canvas.width/MAC_W, canvas.height/MAC_H);
-  const dw = MAC_W * scale, dh = MAC_H * scale;
-  const dx = (canvas.width - dw) / 2, dy = (canvas.height - dh) / 2;
-  const cx = (touch.clientX - rect.left) * (canvas.width / rect.width);
-  const cy = (touch.clientY - rect.top) * (canvas.height / rect.height);
   return {
-    x: Math.round((cx - dx) / scale),
-    y: Math.round((cy - dy) / scale)
+    x: Math.round(((touch.clientX - rect.left) / rect.width) * MAC_W),
+    y: Math.round(((touch.clientY - rect.top) / rect.height) * MAC_H)
   };
 }
 
-canvas.addEventListener("click", e => {
+screenImg.addEventListener("click", e => {
   const {x,y} = coords(e);
-  if(x<0||y<0||x>MAC_W||y>MAC_H) return;
   if(mode==="click") send({type:"mouse_click",x,y});
   else if(mode==="right") send({type:"right_click",x,y});
   else if(mode==="double") send({type:"double_click",x,y});
@@ -188,8 +172,8 @@ function setMode(m){
 document.getElementById("btn-click").onclick = () => setMode("click");
 document.getElementById("btn-right").onclick = () => setMode("right");
 document.getElementById("btn-double").onclick = () => setMode("double");
-document.getElementById("btn-scroll-up").onclick = () => send({type:"scroll",amount:3,x:480,y:270});
-document.getElementById("btn-scroll-down").onclick = () => send({type:"scroll",amount:-3,x:480,y:270});
+document.getElementById("btn-scroll-up").onclick = () => send({type:"scroll",amount:3,x:320,y:180});
+document.getElementById("btn-scroll-down").onclick = () => send({type:"scroll",amount:-3,x:320,y:180});
 document.getElementById("btn-spotlight").onclick = () => {
   send({type:"key_press",key:"command"});
   setTimeout(()=>send({type:"key_press",key:"space"}),100);

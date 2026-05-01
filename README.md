@@ -1,48 +1,27 @@
 # iPhone Remote Client
 
-Control your MacBook from your iPhone from anywhere in the world using just Safari.
+Control your MacBook from any browser on your phone.
 
-## How It Works
+## What This Does
 
-1. Mac agent runs on your MacBook serving the screen on port 8000
-2. iPhone opens this web app in Safari
-3. Screen updates every 500ms via HTTP polling
-4. Commands like clicks, keyboard, scroll go through the cloud relay
-
-## How To Use
-
-1. Open Terminal on your Mac and run: cd ~/iphone-remote && python3 server.py
-2. Find your Mac IP by running: ipconfig getifaddr en0
-3. Open Safari on iPhone and go to: http://YOUR_MAC_IP:8000
-4. Enter password and start controlling your Mac
+This is a web app that streams your Mac screen to your phone and lets you control it remotely. Tap to click, type text, scroll, and use keyboard shortcuts — all from your phone browser.
 
 ## Features
 
-- Live screen streaming
-- Tap to click anywhere on screen
-- Right click and double click
-- Keyboard input via Type button
+- Live Mac screen streaming
+- Tap to click, right click, double click
+- Keyboard input
 - Scroll up and down
-- Spotlight search shortcut
-- Tab, Enter, Escape keys
+- Spotlight, Escape, Tab, Enter shortcuts
 - Quit any app remotely
-- Password protection
+- Password protected
 
-## Default Password
+## Setup
 
-MacRemote2026!
-
-Change it in config.js
-
-## Tech Stack
-
-- Vanilla HTML CSS JavaScript
-- HTTP polling for screen frames
-- WebSocket for commands via relay
-- FastAPI on Mac serves screen and static files
+Requires the Mac agent to be running locally. See the mac-remote-relay repo for full system architecture.
 
 ## Part Of The Mac Remote System
 
-- mac-remote-relay — cloud WebSocket relay
-- iphone-remote-client — this repo, iPhone web app
-- iphone-remote — Mac agent runs locally on MacBook
+- **mac-remote-relay** — cloud WebSocket relay
+- **iphone-remote-client** — this repo
+- **iphone-remote** — Mac agent
